@@ -1,0 +1,25 @@
+btn_left, 1
+btn_right, 2
+btn_select, 4
+btn_back, 5
+btn_up, 6
+btn_down, 7
+
+#display settings
+disp_type, ST7789V
+disp_width, 320
+disp_height, 240
+disp_fps, 20
+disp_pclk_hz, 80000000
+
+
+#display pins
+disp_cs, 9
+disp_dc, 8
+disp_rst, 16
+disp_led, 15
+#SD bus pins:
+#MOSI 11
+#MISO 13
+#SCLK 12
+#CS 10
