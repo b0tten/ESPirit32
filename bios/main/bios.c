@@ -2259,7 +2259,7 @@ void bios_main_loop(void)
                 ESP_LOGI(TAG, "App returned to BIOS: %s", req_path);
             } else {
                 ESP_LOGW(TAG, "Failed to load app (err=0x%x): %s", ret, req_path);
-                show_error("Failed to load app:", req_path);
+                show_error((ret == ESP_ERR_INVALID_VERSION) ? "App needs a newer BIOS:" : "Failed to load app:", req_path);
                 (void)api->sleep_ms(3000);
             }
         } else if (req == LAUNCH_REQ_AUTO_GAMES) {
@@ -2278,7 +2278,11 @@ void bios_main_loop(void)
                 ESP_LOGI(TAG, "Menu returned to BIOS");
             } else if (menu_ret != ESP_ERR_NOT_FOUND) {
                 ESP_LOGW(TAG, "Menu load failed (err=0x%x)", menu_ret);
-                show_fatal("Failed to load menu", "Check SD card\nOR\nCheck sd\\Menu");
+                if (menu_ret == ESP_ERR_INVALID_VERSION) {
+                    show_fatal("Menu needs a newer BIOS", "Update the BIOS\nOR\nUse an older menu");
+                } else {
+                    show_fatal("Failed to load menu", "Check SD card\nOR\nCheck sd\\Menu");
+                }
                 (void)api->sleep_ms(600);
             } else {
                 ESP_LOGI(TAG, "No menu found on SD; autoloading first game");

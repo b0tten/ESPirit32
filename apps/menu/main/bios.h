@@ -95,6 +95,14 @@
 |
 **
 
+** Versioning:
+|
+* every app automatically records the BIOS_API_LEVEL of the bios.h it was built with; nothing to do in your code
+* the BIOS refuses to load an app whose level is higher than its own ("App needs a newer BIOS")
+* BIOS developers: bump BIOS_API_LEVEL by 1 every time functions are appended to bios_api_t
+|
+**
+
 */
 
 #pragma once
@@ -184,6 +192,23 @@ struct bios_api {
     uint32_t (*rng_random32)(void);        // 0 to UINT32_MAX
     int (*rng_range)(int min, int max);    // min to max, inclusive (order doesn't matter)
 };
+
+// API level of this header. Bump by 1 every time functions are appended to bios_api_t.
+#define BIOS_API_LEVEL 1
+#define BIOS_APP_INFO_MAGIC 0x41505345u /* "ESPA" */
+
+typedef struct {
+    uint32_t magic;     // BIOS_APP_INFO_MAGIC
+    uint32_t api_level; // BIOS_API_LEVEL of the header the app was built with
+} bios_app_info_t;
+
+#ifndef BIOS_FIRMWARE
+// Automatically added to every app that includes this header; the BIOS reads it before loading
+// and refuses apps built against a newer header than its own. Kept by KEEP() in ram_game.ld.
+// weak: several .c files of one app may include this header without a duplicate-symbol error.
+__attribute__((weak, used, section(".bios_app_info")))
+const bios_app_info_t bios_app_info = { BIOS_APP_INFO_MAGIC, BIOS_API_LEVEL };
+#endif
 
 static inline uint16_t bios_rgb565(uint8_t r, uint8_t g, uint8_t b)
 {

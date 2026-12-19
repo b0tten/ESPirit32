@@ -283,6 +283,52 @@ static esp_err_t elf_find_symbol_addr(const reader_t *r, const Elf32_Ehdr *ehdr,
     return ESP_ERR_NOT_FOUND;
 }
 
+// Finds where [vaddr, vaddr+len) lives in the file, via the PT_LOAD program headers.
+static esp_err_t elf_vaddr_to_file_offset(const reader_t *r, const Elf32_Ehdr *ehdr, uintptr_t vaddr, size_t len, uint32_t *out_off)
+{
+    if (ehdr->e_phentsize != sizeof(Elf32_Phdr)) return ESP_ERR_INVALID_SIZE;
+
+    for (uint16_t i = 0; i < ehdr->e_phnum; i++) {
+        Elf32_Phdr phdr;
+        const uint32_t ph_off = (uint32_t)ehdr->e_phoff + (uint32_t)i * (uint32_t)ehdr->e_phentsize;
+        esp_err_t ret = r->read_at(r->ctx, ph_off, &phdr, sizeof(phdr));
+        if (ret != ESP_OK) return ret;
+
+        if (phdr.p_type != PT_LOAD || phdr.p_filesz == 0) continue;
+        if (!range_ok(vaddr, len, (uintptr_t)phdr.p_vaddr, (size_t)phdr.p_filesz)) continue;
+
+        *out_off = (uint32_t)phdr.p_offset + (uint32_t)(vaddr - (uintptr_t)phdr.p_vaddr);
+        return ESP_OK;
+    }
+    return ESP_ERR_NOT_FOUND;
+}
+
+// Refuses apps built against a newer bios.h than this BIOS (see BIOS_API_LEVEL in bios.h).
+// Runs before anything is written into the game windows. Apps without a record predate
+// versioning and count as level 1.
+static esp_err_t check_app_api_level(const reader_t *r, const Elf32_Ehdr *ehdr)
+{
+    uint32_t app_level = 1;
+
+    uintptr_t addr = 0;
+    uint32_t off = 0;
+    bios_app_info_t info;
+    if (elf_find_symbol_addr(r, ehdr, "bios_app_info", &addr) == ESP_OK &&
+        elf_vaddr_to_file_offset(r, ehdr, addr, sizeof(info), &off) == ESP_OK &&
+        r->read_at(r->ctx, off, &info, sizeof(info)) == ESP_OK &&
+        info.magic == BIOS_APP_INFO_MAGIC) {
+        app_level = info.api_level;
+    } else {
+        ESP_LOGI(TAG, "No app version record; assuming API level 1");
+    }
+
+    if (app_level > BIOS_API_LEVEL) {
+        ESP_LOGE(TAG, "App needs API level %" PRIu32 ", this BIOS has %u", app_level, (unsigned)BIOS_API_LEVEL);
+        return ESP_ERR_INVALID_VERSION;
+    }
+    return ESP_OK;
+}
+
 static esp_err_t load_elf_prepare(const reader_t *r, const char *elf_path, uintptr_t *out_entry)
 {
     if (!out_entry) return ESP_ERR_INVALID_ARG;
@@ -297,6 +343,9 @@ static esp_err_t load_elf_prepare(const reader_t *r, const char *elf_path, uintp
     if (ehdr.e_ident[EI_DATA] != ELFDATA2LSB) return ESP_ERR_NOT_SUPPORTED;
     if (ehdr.e_machine != EM_XTENSA) return ESP_ERR_NOT_SUPPORTED;
     if (ehdr.e_phoff == 0 || ehdr.e_phnum == 0) return ESP_ERR_INVALID_SIZE;
+
+    ret = check_app_api_level(r, &ehdr);
+    if (ret != ESP_OK) return ret;
 
     if (!game_psram_ready()) {
         ESP_LOGE(TAG, "This board is not supported :(");

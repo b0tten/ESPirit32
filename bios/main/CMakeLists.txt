@@ -15,6 +15,10 @@ idf_component_register(
 
 #idf_component_link_component(esp_task_wdt)
 
+# bios.h adds an app version record (bios_app_info) to everything that includes it; the BIOS
+# itself must not get one.
+target_compile_definitions(${COMPONENT_LIB} PRIVATE BIOS_FIRMWARE=1)
+
 idf_component_get_property(fatfs_dir fatfs COMPONENT_DIR)
 target_include_directories(${COMPONENT_LIB} PRIVATE
     "${fatfs_dir}/diskio"

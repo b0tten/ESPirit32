@@ -34,6 +34,7 @@ SECTIONS
   .rodata :
   {
     *(.rodata*)
+    KEEP(*(.bios_app_info)) /* app version record, see bios.h */
   } > DRAM
 
   .data :

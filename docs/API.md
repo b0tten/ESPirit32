@@ -258,3 +258,9 @@
         * start_installed_game()
             * Starts an installed game form an OTA storage slot, from the `install_game()` command
             * Note: theese commands were not tested, so they might be broken.
+
+    * Versioning:
+        * Every app automatically records the API level (`BIOS_API_LEVEL`) of the `bios.h` it was built with; nothing to do in your code
+        * The BIOS refuses to load an app whose level is higher than its own and shows "App needs a newer BIOS"
+        * Apps built before versioning existed count as level 1 and keep working
+        * Keep the `KEEP(*(.bios_app_info))` line in your app's `ram_game.ld`, or the record gets stripped

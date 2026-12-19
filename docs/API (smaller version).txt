@@ -87,4 +87,12 @@
 |
 **
 
+** Versioning:
+|
+* every app automatically records the BIOS_API_LEVEL of the bios.h it was built with; nothing to do in your code
+* the BIOS refuses to load an app whose level is higher than its own ("App needs a newer BIOS")
+* BIOS developers: bump BIOS_API_LEVEL by 1 every time functions are appended to bios_api_t
+|
+**
+
 */
